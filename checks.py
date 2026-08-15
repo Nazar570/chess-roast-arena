@@ -10,6 +10,7 @@ from positions import POSITIONS
 from prompts import Roast
 
 _call_counter = [0]
+_real_client_call_model = client._call_model
 
 
 def _extract_section(prompt: str, start_marker: str, end_marker: str | None) -> str:
@@ -91,6 +92,55 @@ def check_arena_tally_sum() -> bool:
     return sum(tally.values()) == 3
 
 
+def check_provider_dispatch() -> bool:
+    gemini_counter = [0]
+    ollama_counter = [0]
+
+    def _fake_gemini(prompt: str, system: str | None = None, model: str | None = None) -> str:
+        gemini_counter[0] += 1
+        return "gemini fake response"
+
+    def _fake_ollama(prompt: str, system: str | None = None, model: str | None = None) -> str:
+        ollama_counter[0] += 1
+        return "ollama fake response"
+
+    original_gemini = client._call_gemini
+    original_ollama = client._call_ollama
+    original_call_model = client._call_model
+    original_provider = settings.PROVIDER
+
+    client._call_gemini = _fake_gemini
+    client._call_ollama = _fake_ollama
+    client._call_model = _real_client_call_model
+
+    try:
+        settings.PROVIDER = "gemini"
+        client._call_model("test")
+        gemini_ok = gemini_counter[0] == 1 and ollama_counter[0] == 0
+
+        settings.PROVIDER = "ollama"
+        client._call_model("test")
+        ollama_ok = ollama_counter[0] == 1 and gemini_counter[0] == 1
+
+        return gemini_ok and ollama_ok
+    finally:
+        client._call_gemini = original_gemini
+        client._call_ollama = original_ollama
+        client._call_model = original_call_model
+        settings.PROVIDER = original_provider
+
+
+def check_markdown_verdict_parsing() -> bool:
+    sample_a = "Reasoning text here.\n**VERDICT: a**"
+    sample_b = "Reasoning text here.\n**VERDICT:** b."
+    sample_tie = "Reasoning text here.\n# VERDICT: tie"
+    return (
+        judge._parse_verdict(sample_a).verdict == "a"
+        and judge._parse_verdict(sample_b).verdict == "b"
+        and judge._parse_verdict(sample_tie).verdict == "tie"
+    )
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -103,6 +153,8 @@ def main() -> None:
         ("clear-cut roast wins regardless of argument order", check_order_independence),
         ("all positions have a plausible FEN shape", check_fen_shapes),
         ("run_arena(num_rounds=3) tally sums to 3", check_arena_tally_sum),
+        ("provider setting dispatches to the correct call function", check_provider_dispatch),
+        ("markdown wrapped verdicts are parsed correctly", check_markdown_verdict_parsing),
     ]
 
     passed = 0

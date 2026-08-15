@@ -51,8 +51,9 @@ def _parse_verdict(raw: str) -> Verdict:
     verdict_value: Literal["a", "b", "tie"] = "tie"
     for line in raw.splitlines():
         stripped = line.strip()
-        if stripped.upper().startswith("VERDICT:"):
-            candidate = stripped.split(":", 1)[1].strip().lower()
+        cleaned = stripped.replace("*", "").replace("#", "").replace("`", "").strip()
+        if cleaned.upper().startswith("VERDICT:"):
+            candidate = cleaned.split(":", 1)[1].strip().rstrip(".").lower()
             if candidate in ("a", "b", "tie"):
                 verdict_value = cast(Literal["a", "b", "tie"], candidate)
         elif stripped:
@@ -68,7 +69,7 @@ def _judge_once(position: Position, first: str, second: str) -> Verdict:
         f"Roast A:\n{first_text}\n\n"
         f"Roast B:\n{second_text}\n"
     )
-    raw = _call_model(prompt, system=JUDGE_SYSTEM, model=settings.JUDGE_MODEL)
+    raw = _call_model(prompt, system=JUDGE_SYSTEM, model=settings.judge_model)
     return _parse_verdict(raw)
 
 

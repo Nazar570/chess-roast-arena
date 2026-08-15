@@ -29,7 +29,7 @@ def set_cached_roast(key_parts: tuple[str, ...], roast: Roast) -> None:
 
 
 def generate_roast_bobby_cached(position: Position) -> Roast:
-    key_parts = (position.fen, "bobby", settings.MODEL_NAME)
+    key_parts = (position.fen, "bobby", settings.answer_model)
     cached = get_cached_roast(key_parts)
     if cached is not None:
         return cached
@@ -39,7 +39,7 @@ def generate_roast_bobby_cached(position: Position) -> Roast:
 
 
 def generate_roast_garry_cached(position: Position) -> Roast:
-    key_parts = (position.fen, "garry", settings.MODEL_NAME)
+    key_parts = (position.fen, "garry", settings.answer_model)
     cached = get_cached_roast(key_parts)
     if cached is not None:
         return cached

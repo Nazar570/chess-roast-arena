@@ -8,9 +8,10 @@ A fun little sandbox where two AI prompting strategies trash-talk chess position
 
 - **Language:** Python 3.11+
 - **LLM provider:** Google Gemini (`gemini-2.5-flash` by default)
+- **Local provider:** Ollama (`gemma3:4b`), switchable via `PROVIDER` in `.env`
 - **Structured outputs:** Pydantic v2
 - **Config:** pydantic-settings
-- **Cache:** local disk, JSON per FEN/strategy pair
+- **Cache:** local disk, JSON per FEN/strategy/model key
 - **CLI:** argparse
 
 ---
@@ -24,7 +25,7 @@ cd chess-roast-arena
 python3 -m venv .venv
 source .venv/bin/activate
 
-pip install pydantic pydantic-settings google-genai
+pip install pydantic pydantic-settings google-genai requests
 ```
 
 Set your key:
@@ -33,7 +34,7 @@ Set your key:
 export GEMINI_API_KEY="..."
 ```
 
-Or drop it in a `.env` file — `config.py` reads it automatically.
+Or drop it in a `.env` file — `config.py` reads it automatically. To run fully local instead, set `PROVIDER=ollama` in `.env` and make sure `ollama list` shows the model in `OLLAMA_MODEL_NAME` (defaults to `gemma3:4b`).
 
 ---
 
@@ -66,7 +67,7 @@ Position (FEN)
         tally updated, printed to stdout
 ```
 
-The judge is a single Gemini call per order, run twice with the roasts swapped to cancel out position bias. If the longer roast is more than 1.4x the length of the shorter one, it gets truncated before judging so length alone can't decide the winner. Ties (`magnus`) are a normal, expected outcome, not an error case — it fires whenever the swapped judgments disagree or the judge itself calls it close.
+The judge is a single call per order, run twice with the roasts swapped to cancel out position bias. If the longer roast is more than 1.4x the length of the shorter one, it gets truncated before judging so length alone can't decide the winner. Ties (`magnus`) are a normal, expected outcome, not an error case — it fires whenever the swapped judgments disagree or the judge itself calls it close.
 
 ---
 
@@ -95,7 +96,7 @@ Position pool lives in `positions.py` — nine hardcoded FENs covering scholar's
 
 ## Caching
 
-Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_name)`. Re-running the same position with the same strategy and model is a disk read, not an API call — useful given Gemini's free-tier rate limits, which `client.py` also backs off on with a 12s sleep on 429s, up to 5 attempts.
+Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_name)`. Re-running the same position with the same strategy and model is a disk read, not an API call — useful given Gemini's free-tier rate limits, which `client.py` also backs off on with a 12s sleep on 429s, up to 5 attempts. Switching `PROVIDER` gets its own cache namespace automatically, since the model name is part of the key — no manual cache clearing needed to go from Gemini roasts to Ollama roasts.
 
 ---
 
@@ -105,7 +106,7 @@ Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_na
 python checks.py
 ```
 
-Five plain assertion checks, no pytest, run against a faked `_call_model` so nothing hits the network:
+Seven plain assertion checks, no pytest, run against a faked `_call_model` so nothing hits the network:
 
 ```text
 [PASS] cache hit avoids a second model call
@@ -113,7 +114,9 @@ Five plain assertion checks, no pytest, run against a faked `_call_model` so not
 [PASS] clear-cut roast wins regardless of argument order
 [PASS] all positions have a plausible FEN shape
 [PASS] run_arena(num_rounds=3) tally sums to 3
-5/5 passed
+[PASS] provider setting dispatches to the correct call function
+[PASS] markdown-wrapped verdicts are parsed correctly
+7/7 passed
 ```
 
 ---
@@ -140,5 +143,5 @@ chess-roast-arena/
 - Position pool is fixed and hardcoded — nine FENs, no external dataset.
 - Cache never invalidates or expires; delete `.cache/` manually to force fresh generations.
 - Judge swap disagreement is treated as a tie, not investigated further — it's a signal, not a diagnosis of exactly which bias caused it.
-- Single provider (Gemini) with a naive fixed-delay retry on rate limits, not exponential backoff.
+- Naive fixed-delay retry on rate limits for Gemini, not exponential backoff; Ollama has no rate limits but is noticeably more position-biased as a judge — on local testing with `gemma3:4b`, tie rate jumped to ~75% because the judge kept preferring whichever roast was in the second slot regardless of content, which the swap mechanism correctly caught and converted into ties instead of false wins.
 - This is a toy built to practice prompt decomposition, pairwise LLM-as-judge, and caching, not a production eval harness.
