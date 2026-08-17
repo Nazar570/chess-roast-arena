@@ -2,62 +2,60 @@ import time
 import requests
 from google import genai
 from google.genai import types
-from google.genai.errors import APIError
 from config import settings
 
-_client: genai.Client | None = None
+OLLAMA_URL = "http://localhost:11434/api/chat"
+_gemini_client: genai.Client | None = None
 
 
-def _build_client() -> genai.Client:
-    global _client
-    if _client is None:
-        _client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    return _client
+def _build_gemini_client() -> genai.Client:
+    global _gemini_client
+    if _gemini_client is None:
+        _gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    return _gemini_client
 
 
 def _call_gemini(prompt: str, system: str | None = None, model: str | None = None) -> str:
-    client = _build_client()
+    client = _build_gemini_client()
     config = types.GenerateContentConfig(
         system_instruction=system or None,
     )
-
-    for attempt in range(5):
+    delays = [4, 10, 25, 45]
+    for attempt in range(len(delays) + 1):
         try:
+            time.sleep(1.2)
             response = client.models.generate_content(
-                model=model or settings.MODEL_NAME,
+                model=model or settings.answer_model,
                 contents=prompt,
                 config=config,
             )
             return (response.text or "").strip()
-        except APIError as e:
-            if e.code == 429 and attempt < 4:
-                time.sleep(12)
-                continue
+        except Exception as e:
+            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                if attempt < len(delays):
+                    time.sleep(delays[attempt])
+                    continue
             raise
     return ""
 
 
 def _call_ollama(prompt: str, system: str | None = None, model: str | None = None) -> str:
-    messages: list[dict[str, str]] = []
+    messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
-
-    response = requests.post(
-        f"{settings.OLLAMA_BASE_URL}/api/chat",
-        json={
-            "model": model or settings.OLLAMA_MODEL_NAME,
-            "messages": messages,
-            "stream": False,
-        },
-    )
+    payload = {
+        "model": model or settings.answer_model,
+        "messages": messages,
+        "stream": False,
+    }
+    response = requests.post(OLLAMA_URL, json=payload)
     response.raise_for_status()
-    return response.json()["message"]["content"].strip()
+    data = response.json()
+    return data.get("message", {}).get("content", "").strip()
 
 
 def _call_model(prompt: str, system: str | None = None, model: str | None = None) -> str:
-    if settings.REQUEST_DELAY > 0:
-        time.sleep(settings.REQUEST_DELAY)
     if settings.PROVIDER == "ollama":
         return _call_ollama(prompt, system, model)
     return _call_gemini(prompt, system, model)

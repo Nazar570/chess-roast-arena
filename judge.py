@@ -50,14 +50,13 @@ def _parse_verdict(raw: str) -> Verdict:
     reasoning_lines: list[str] = []
     verdict_value: Literal["a", "b", "tie"] = "tie"
     for line in raw.splitlines():
-        stripped = line.strip()
-        cleaned = stripped.replace("*", "").replace("#", "").replace("`", "").strip()
+        cleaned = line.strip().replace("*", "").replace("#", "").strip()
         if cleaned.upper().startswith("VERDICT:"):
-            candidate = cleaned.split(":", 1)[1].strip().rstrip(".").lower()
+            candidate = cleaned.split(":", 1)[1].strip().lower().rstrip(".")
             if candidate in ("a", "b", "tie"):
                 verdict_value = cast(Literal["a", "b", "tie"], candidate)
-        elif stripped:
-            reasoning_lines.append(stripped)
+        elif line.strip():
+            reasoning_lines.append(line.strip())
     return Verdict(reasoning="\n".join(reasoning_lines), verdict=verdict_value)
 
 

@@ -141,6 +141,13 @@ def check_markdown_verdict_parsing() -> bool:
     )
 
 
+def check_longest_streak() -> bool:
+    winners = ["bobby", "bobby", "garry", "bobby", "bobby", "bobby", "magnus"]
+    strategy, length = arena._longest_streak(winners)
+    no_streak_strategy, no_streak_length = arena._longest_streak(["magnus", "magnus"])
+    return strategy == "bobby" and length == 3 and no_streak_length == 2 and no_streak_strategy == "magnus"
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -155,6 +162,7 @@ def main() -> None:
         ("run_arena(num_rounds=3) tally sums to 3", check_arena_tally_sum),
         ("provider setting dispatches to the correct call function", check_provider_dispatch),
         ("markdown wrapped verdicts are parsed correctly", check_markdown_verdict_parsing),
+        ("longest streak helper finds the correct run", check_longest_streak),
     ]
 
     passed = 0

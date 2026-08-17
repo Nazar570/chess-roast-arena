@@ -8,7 +8,7 @@ A fun little sandbox where two AI prompting strategies trash-talk chess position
 
 - **Language:** Python 3.11+
 - **LLM provider:** Google Gemini (`gemini-2.5-flash` by default)
-- **Local provider:** Ollama (`gemma3:4b`), switchable via `PROVIDER` in `.env`
+- **Local provider:** Ollama, switchable via `PROVIDER` in `.env`
 - **Structured outputs:** Pydantic v2
 - **Config:** pydantic-settings
 - **Cache:** local disk, JSON per FEN/strategy/model key
@@ -34,7 +34,7 @@ Set your key:
 export GEMINI_API_KEY="..."
 ```
 
-Or drop it in a `.env` file — `config.py` reads it automatically. To run fully local instead, set `PROVIDER=ollama` in `.env` and make sure `ollama list` shows the model in `OLLAMA_MODEL_NAME` (defaults to `gemma3:4b`).
+Or drop it in a `.env` file — `config.py` reads it automatically. To run fully local instead, set `PROVIDER=ollama` and `ANSWER_MODEL=<your ollama model>` in `.env`, and make sure `ollama list` shows that model. Ollama is expected on `http://localhost:11434`.
 
 ---
 
@@ -64,10 +64,12 @@ Position (FEN)
               └─→ disagree → magnus (tie)
               │
               ▼
-        tally updated, printed to stdout
+        tally + streak updated, printed to stdout
 ```
 
 The judge is a single call per order, run twice with the roasts swapped to cancel out position bias. If the longer roast is more than 1.4x the length of the shorter one, it gets truncated before judging so length alone can't decide the winner. Ties (`magnus`) are a normal, expected outcome, not an error case — it fires whenever the swapped judgments disagree or the judge itself calls it close.
+
+On top of the tally, the arena tracks the longest run of consecutive wins by the same strategy across the session. Anything below two in a row is silent; two or more gets called out at the end as a hot streak.
 
 ---
 
@@ -77,12 +79,15 @@ The judge is a single call per order, run twice with the roasts swapped to cance
 python main.py --rounds 8
 ```
 
-Each round prints the position's theme, the winner, and a short excerpt of the judge's reasoning:
+Each round prints the position's theme, the winner, and a short excerpt of the judge's reasoning. If one strategy strings together wins, a streak line shows up at the end:
 
 ```text
 hanging_queen: winner=garry | The queen on h4 is undefended and about to be...
 back_rank_mate: winner=bobby | Sharper and funnier, correctly calls out the...
-hopeless_endgame: winner=magnus | Both roasts are equally savage here...
+smothered_mate: winner=garry | References the exact knight-delivered mate net...
+opera_game_mate: winner=garry | Roasts the exposed king with real precision...
+
+hot streak: garry won 3 rounds in a row
 
 strategy    wins    win_rate
 bobby       3       37.5
@@ -96,7 +101,7 @@ Position pool lives in `positions.py` — nine hardcoded FENs covering scholar's
 
 ## Caching
 
-Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_name)`. Re-running the same position with the same strategy and model is a disk read, not an API call — useful given Gemini's free-tier rate limits, which `client.py` also backs off on with a 12s sleep on 429s, up to 5 attempts. Switching `PROVIDER` gets its own cache namespace automatically, since the model name is part of the key — no manual cache clearing needed to go from Gemini roasts to Ollama roasts.
+Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_name)`. Re-running the same position with the same strategy and model is a disk read, not an API call — useful given Gemini's free-tier rate limits, which `client.py` also backs off on with a retry-with-delay loop on 429s. Switching `PROVIDER` gets its own cache namespace automatically, since the model name is part of the key — no manual cache clearing needed to go from Gemini roasts to Ollama roasts.
 
 ---
 
@@ -106,7 +111,7 @@ Every roast is cached under `.cache/` keyed by `sha256(fen | strategy | model_na
 python checks.py
 ```
 
-Seven plain assertion checks, no pytest, run against a faked `_call_model` so nothing hits the network:
+Eight plain assertion checks, no pytest, run against a faked `_call_model` so nothing hits the network:
 
 ```text
 [PASS] cache hit avoids a second model call
@@ -115,8 +120,9 @@ Seven plain assertion checks, no pytest, run against a faked `_call_model` so no
 [PASS] all positions have a plausible FEN shape
 [PASS] run_arena(num_rounds=3) tally sums to 3
 [PASS] provider setting dispatches to the correct call function
-[PASS] markdown-wrapped verdicts are parsed correctly
-7/7 passed
+[PASS] markdown wrapped verdicts are parsed correctly
+[PASS] longest streak helper finds the correct run
+8/8 passed
 ```
 
 ---
@@ -143,5 +149,6 @@ chess-roast-arena/
 - Position pool is fixed and hardcoded — nine FENs, no external dataset.
 - Cache never invalidates or expires; delete `.cache/` manually to force fresh generations.
 - Judge swap disagreement is treated as a tie, not investigated further — it's a signal, not a diagnosis of exactly which bias caused it.
-- Naive fixed-delay retry on rate limits for Gemini, not exponential backoff; Ollama has no rate limits but is noticeably more position-biased as a judge — on local testing with `gemma3:4b`, tie rate jumped to ~75% because the judge kept preferring whichever roast was in the second slot regardless of content, which the swap mechanism correctly caught and converted into ties instead of false wins.
+- Ollama has no rate limits but is noticeably more position-biased as a judge — on local testing, tie rate jumped noticeably because the judge kept preferring whichever roast was in the second slot regardless of content, which the swap mechanism correctly caught and converted into ties instead of false wins.
+- Streak tracking only counts strategy wins back to back; a tie in the middle of a run resets the count rather than pausing it.
 - This is a toy built to practice prompt decomposition, pairwise LLM-as-judge, and caching, not a production eval harness.

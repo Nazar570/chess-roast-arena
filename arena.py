@@ -6,6 +6,7 @@ from positions import POSITIONS, Position
 
 TALLY_KEYS = ("bobby", "garry", "magnus")
 REASONING_EXCERPT_LENGTH = 120
+MIN_STREAK_TO_ANNOUNCE = 2
 
 
 def _pick_positions(num_rounds: int) -> list[Position]:
@@ -25,13 +26,39 @@ def _print_round(position: Position, result: JudgeResult) -> None:
     print(f"{position.theme}: winner={result.winner} | {_excerpt(result.reasoning_a_first)}")
 
 
+def _longest_streak(winners: list[str]) -> tuple[str, int]:
+    best_strategy = ""
+    best_length = 0
+    current_strategy = ""
+    current_length = 0
+    for winner in winners:
+        if winner == current_strategy:
+            current_length += 1
+        else:
+            current_strategy = winner
+            current_length = 1
+        if current_length > best_length:
+            best_length = current_length
+            best_strategy = current_strategy
+    return best_strategy, best_length
+
+
+def _print_streak(strategy: str, length: int) -> None:
+    if strategy in ("bobby", "garry") and length >= MIN_STREAK_TO_ANNOUNCE:
+        print(f"\nhot streak: {strategy} won {length} rounds in a row")
+
+
 def run_arena(num_rounds: int | None = None) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
+    winners: list[str] = []
     for position in _pick_positions(rounds):
         roast_a = generate_roast_bobby_cached(position)
         roast_b = generate_roast_garry_cached(position)
         result = judge_pair(position, roast_a, roast_b)
         tally[result.winner] += 1
+        winners.append(result.winner)
         _print_round(position, result)
+    streak_strategy, streak_length = _longest_streak(winners)
+    _print_streak(streak_strategy, streak_length)
     return tally
