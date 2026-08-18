@@ -1,4 +1,5 @@
 import random
+import time
 from cache import generate_roast_bobby_cached, generate_roast_garry_cached
 from config import settings
 from judge import judge_pair, JudgeResult
@@ -48,10 +49,19 @@ def _print_streak(strategy: str, length: int) -> None:
         print(f"\nhot streak: {strategy} won {length} rounds in a row")
 
 
+def _format_duration(seconds: float) -> str:
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    minutes = int(seconds // 60)
+    remaining = seconds - minutes * 60
+    return f"{minutes}m {remaining:04.1f}s"
+
+
 def run_arena(num_rounds: int | None = None) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
     winners: list[str] = []
+    started_at = time.perf_counter()
     for position in _pick_positions(rounds):
         roast_a = generate_roast_bobby_cached(position)
         roast_b = generate_roast_garry_cached(position)
@@ -59,6 +69,8 @@ def run_arena(num_rounds: int | None = None) -> dict[str, int]:
         tally[result.winner] += 1
         winners.append(result.winner)
         _print_round(position, result)
+    elapsed = time.perf_counter() - started_at
     streak_strategy, streak_length = _longest_streak(winners)
     _print_streak(streak_strategy, streak_length)
+    print(f"arena finished in {_format_duration(elapsed)}")
     return tally

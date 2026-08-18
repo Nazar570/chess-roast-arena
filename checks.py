@@ -148,6 +148,14 @@ def check_longest_streak() -> bool:
     return strategy == "bobby" and length == 3 and no_streak_length == 2 and no_streak_strategy == "magnus"
 
 
+def check_format_duration() -> bool:
+    return (
+        arena._format_duration(5.2) == "5.2s"
+        and arena._format_duration(59.9) == "59.9s"
+        and arena._format_duration(65.0) == "1m 05.0s"
+    )
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -163,6 +171,7 @@ def main() -> None:
         ("provider setting dispatches to the correct call function", check_provider_dispatch),
         ("markdown wrapped verdicts are parsed correctly", check_markdown_verdict_parsing),
         ("longest streak helper finds the correct run", check_longest_streak),
+        ("format_duration handles seconds and minutes", check_format_duration),
     ]
 
     passed = 0
