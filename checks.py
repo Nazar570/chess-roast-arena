@@ -156,6 +156,20 @@ def check_format_duration() -> bool:
     )
 
 
+def check_cache_stats() -> bool:
+    old_dir = settings.CACHE_DIR
+    settings.CACHE_DIR = tempfile.mkdtemp()
+    try:
+        position = POSITIONS[0]
+        cache.reset_cache_stats()
+        cache.generate_roast_bobby_cached(position)
+        cache.generate_roast_bobby_cached(position)
+        hits, misses = cache.get_cache_stats()
+        return hits == 1 and misses == 1
+    finally:
+        settings.CACHE_DIR = old_dir
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -172,6 +186,7 @@ def main() -> None:
         ("markdown wrapped verdicts are parsed correctly", check_markdown_verdict_parsing),
         ("longest streak helper finds the correct run", check_longest_streak),
         ("format_duration handles seconds and minutes", check_format_duration),
+        ("cache stats count hits and misses correctly", check_cache_stats),
     ]
 
     passed = 0
