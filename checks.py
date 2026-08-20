@@ -5,6 +5,7 @@ import client
 import judge
 import prompts
 import arena
+import main as main_module
 from config import settings
 from positions import POSITIONS
 from prompts import Roast
@@ -170,6 +171,14 @@ def check_cache_stats() -> bool:
         settings.CACHE_DIR = old_dir
 
 
+def check_margin_line() -> bool:
+    return (
+        main_module._margin_line({"bobby": 5, "garry": 2, "magnus": 1}) == "bobby edges out garry by 3"
+        and main_module._margin_line({"bobby": 3, "garry": 3, "magnus": 2}) == "dead heat between bobby and garry"
+        and main_module._margin_line({"bobby": 1, "garry": 4, "magnus": 0}) == "garry edges out bobby by 3"
+    )
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -187,6 +196,7 @@ def main() -> None:
         ("longest streak helper finds the correct run", check_longest_streak),
         ("format_duration handles seconds and minutes", check_format_duration),
         ("cache stats count hits and misses correctly", check_cache_stats),
+        ("margin line reports correct leader and gap", check_margin_line),
     ]
 
     passed = 0

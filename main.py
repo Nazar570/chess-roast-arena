@@ -19,11 +19,22 @@ def _print_scoreboard(tally: dict[str, int]) -> None:
         print(f"{strategy:<12}{wins:<8}{win_rate:<10.1f}")
 
 
+def _margin_line(tally: dict[str, int]) -> str:
+    bobby = tally.get("bobby", 0)
+    garry = tally.get("garry", 0)
+    if bobby == garry:
+        return "dead heat between bobby and garry"
+    if bobby > garry:
+        return f"bobby edges out garry by {bobby - garry}"
+    return f"garry edges out bobby by {garry - bobby}"
+
+
 def main() -> None:
     args = _build_arg_parser().parse_args()
     rounds = args.rounds if args.rounds is not None else settings.NUM_ROUNDS
     tally = run_arena(rounds)
     _print_scoreboard(tally)
+    print(_margin_line(tally))
 
 
 if __name__ == "__main__":

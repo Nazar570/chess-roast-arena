@@ -31,10 +31,14 @@ def _call_gemini(prompt: str, system: str | None = None, model: str | None = Non
             )
             return (response.text or "").strip()
         except Exception as e:
-            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                if attempt < len(delays):
-                    time.sleep(delays[attempt])
-                    continue
+            err_msg = str(e)
+            is_transient = any(
+                code in err_msg
+                for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand")
+            )
+            if is_transient and attempt < len(delays):
+                time.sleep(delays[attempt])
+                continue
             raise
     return ""
 
