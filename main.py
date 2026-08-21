@@ -3,9 +3,16 @@ from arena import run_arena
 from config import settings
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--rounds", type=int, default=None)
+    parser.add_argument("--rounds", type=_positive_int, default=None)
     return parser
 
 

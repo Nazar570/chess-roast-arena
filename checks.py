@@ -1,3 +1,4 @@
+import argparse
 import sys
 import tempfile
 import cache
@@ -179,6 +180,20 @@ def check_margin_line() -> bool:
     )
 
 
+def check_positive_int() -> bool:
+    try:
+        main_module._positive_int("0")
+        return False
+    except argparse.ArgumentTypeError:
+        pass
+    try:
+        main_module._positive_int("-3")
+        return False
+    except argparse.ArgumentTypeError:
+        pass
+    return main_module._positive_int("5") == 5
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -197,6 +212,7 @@ def main() -> None:
         ("format_duration handles seconds and minutes", check_format_duration),
         ("cache stats count hits and misses correctly", check_cache_stats),
         ("margin line reports correct leader and gap", check_margin_line),
+        ("rounds parser accepts only positive integers", check_positive_int),
     ]
 
     passed = 0
