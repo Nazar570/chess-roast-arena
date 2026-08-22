@@ -1,6 +1,7 @@
 import hashlib
 import os
 from pathlib import Path
+from pydantic import ValidationError
 from config import settings
 from positions import Position
 from prompts import Roast, generate_roast_zero_shot, generate_roast_chain
@@ -23,12 +24,16 @@ def get_cached_roast(key_parts: tuple[str, ...]) -> Roast | None:
     path = _cache_path(key_parts)
     if not path.exists():
         return None
-    return Roast.model_validate_json(path.read_text())
+    try:
+        return Roast.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValidationError):
+        path.unlink(missing_ok=True)
+        return None
 
 
 def set_cached_roast(key_parts: tuple[str, ...], roast: Roast) -> None:
     path = _cache_path(key_parts)
-    path.write_text(roast.model_dump_json())
+    path.write_text(roast.model_dump_json(), encoding="utf-8")
 
 
 def get_cache_stats() -> tuple[int, int]:

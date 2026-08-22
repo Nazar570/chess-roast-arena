@@ -194,6 +194,32 @@ def check_positive_int() -> bool:
     return main_module._positive_int("5") == 5
 
 
+def check_cache_unicode_round_trip() -> bool:
+    old_dir = settings.CACHE_DIR
+    settings.CACHE_DIR = tempfile.mkdtemp()
+    try:
+        roast = Roast(text="Twój hetman właśnie poszedł na spacer ♟️", strategy="bobby")
+        key_parts = ("unicode-position", "bobby", "test-model")
+        cache.set_cached_roast(key_parts, roast)
+        cached = cache.get_cached_roast(key_parts)
+        return cached == roast
+    finally:
+        settings.CACHE_DIR = old_dir
+
+
+def check_corrupted_cache_is_removed() -> bool:
+    old_dir = settings.CACHE_DIR
+    settings.CACHE_DIR = tempfile.mkdtemp()
+    try:
+        key_parts = ("broken-position", "bobby", "test-model")
+        path = cache._cache_path(key_parts)
+        path.write_text("{this is not valid json", encoding="utf-8")
+        cached = cache.get_cached_roast(key_parts)
+        return cached is None and not path.exists()
+    finally:
+        settings.CACHE_DIR = old_dir
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -213,6 +239,8 @@ def main() -> None:
         ("cache stats count hits and misses correctly", check_cache_stats),
         ("margin line reports correct leader and gap", check_margin_line),
         ("rounds parser accepts only positive integers", check_positive_int),
+        ("cache preserves unicode roast text", check_cache_unicode_round_trip),
+        ("corrupted cache entries are removed and treated as misses", check_corrupted_cache_is_removed),
     ]
 
     passed = 0
