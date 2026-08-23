@@ -13,6 +13,7 @@ def _positive_int(value: str) -> int:
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rounds", type=_positive_int, default=None)
+    parser.add_argument("--seed", type=int, default=None)
     return parser
 
 
@@ -39,7 +40,7 @@ def _margin_line(tally: dict[str, int]) -> str:
 def main() -> None:
     args = _build_arg_parser().parse_args()
     rounds = args.rounds if args.rounds is not None else settings.NUM_ROUNDS
-    tally = run_arena(rounds)
+    tally = run_arena(rounds, seed=args.seed)
     _print_scoreboard(tally)
     print(_margin_line(tally))
 

@@ -11,10 +11,11 @@ REASONING_EXCERPT_LENGTH = 120
 MIN_STREAK_TO_ANNOUNCE = 2
 
 
-def _pick_positions(num_rounds: int) -> list[Position]:
+def _pick_positions(num_rounds: int, seed: int | None = None) -> list[Position]:
+    generator = random.Random(seed)
     if num_rounds <= len(POSITIONS):
-        return random.sample(POSITIONS, num_rounds)
-    return [random.choice(POSITIONS) for _ in range(num_rounds)]
+        return generator.sample(POSITIONS, num_rounds)
+    return [generator.choice(POSITIONS) for _ in range(num_rounds)]
 
 
 def _excerpt(text: str) -> str:
@@ -58,13 +59,13 @@ def _format_duration(seconds: float) -> str:
     return f"{minutes}m {remaining:04.1f}s"
 
 
-def run_arena(num_rounds: int | None = None) -> dict[str, int]:
+def run_arena(num_rounds: int | None = None, seed: int | None = None) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
     winners: list[str] = []
     cache.reset_cache_stats()
     started_at = time.perf_counter()
-    for position in _pick_positions(rounds):
+    for position in _pick_positions(rounds, seed):
         roast_a = generate_roast_bobby_cached(position)
         roast_b = generate_roast_garry_cached(position)
         result = judge_pair(position, roast_a, roast_b)
