@@ -59,7 +59,11 @@ def _format_duration(seconds: float) -> str:
     return f"{minutes}m {remaining:04.1f}s"
 
 
-def run_arena(num_rounds: int | None = None, seed: int | None = None) -> dict[str, int]:
+def run_arena(
+    num_rounds: int | None = None,
+    seed: int | None = None,
+    quiet: bool = False,
+) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
     winners: list[str] = []
@@ -71,7 +75,8 @@ def run_arena(num_rounds: int | None = None, seed: int | None = None) -> dict[st
         result = judge_pair(position, roast_a, roast_b)
         tally[result.winner] += 1
         winners.append(result.winner)
-        _print_round(position, result)
+        if not quiet:
+            _print_round(position, result)
     elapsed = time.perf_counter() - started_at
     streak_strategy, streak_length = _longest_streak(winners)
     _print_streak(streak_strategy, streak_length)
