@@ -11,10 +11,26 @@ def _positive_int(value: str) -> int:
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--rounds", type=_positive_int, default=None)
-    parser.add_argument("--seed", type=int, default=None)
-    parser.add_argument("--quiet", action="store_true")
+    parser = argparse.ArgumentParser(
+        description="Pit two chess roast prompting strategies against each other."
+    )
+    parser.add_argument(
+        "--rounds",
+        type=_positive_int,
+        default=None,
+        help="number of arena rounds to play",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="seed for reproducible position selection",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="hide per-round output and print only the final summary",
+    )
     return parser
 
 
