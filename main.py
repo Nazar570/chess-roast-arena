@@ -31,6 +31,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="hide per-round output and print only the final summary",
     )
+    parser.add_argument(
+        "--format-report",
+        action="store_true",
+        help="report automated format-adherence results for both strategies",
+    )
     return parser
 
 
@@ -57,7 +62,12 @@ def _margin_line(tally: dict[str, int]) -> str:
 def main() -> None:
     args = _build_arg_parser().parse_args()
     rounds = args.rounds if args.rounds is not None else settings.NUM_ROUNDS
-    tally = run_arena(rounds, seed=args.seed, quiet=args.quiet)
+    tally = run_arena(
+        rounds,
+        seed=args.seed,
+        quiet=args.quiet,
+        format_report=args.format_report,
+    )
     _print_scoreboard(tally)
     print(_margin_line(tally))
 

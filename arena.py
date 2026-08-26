@@ -3,10 +3,13 @@ import time
 import cache
 from cache import generate_roast_bobby_cached, generate_roast_garry_cached
 from config import settings
+from format_eval import evaluate_roast_format, RoastFormatResult
 from judge import judge_pair, JudgeResult
 from positions import POSITIONS, Position
+from prompts import _extract_weaknesses
 
 TALLY_KEYS = ("bobby", "garry", "magnus")
+FORMAT_STRATEGIES = ("bobby", "garry")
 REASONING_EXCERPT_LENGTH = 120
 MIN_STREAK_TO_ANNOUNCE = 2
 
@@ -59,28 +62,74 @@ def _format_duration(seconds: float) -> str:
     return f"{minutes}m {remaining:04.1f}s"
 
 
+def _empty_format_tally() -> dict[str, dict[str, int]]:
+    return {
+        strategy: {"passed": 0, "failed": 0}
+        for strategy in FORMAT_STRATEGIES
+    }
+
+
+def _update_format_tally(
+    tally: dict[str, dict[str, int]],
+    strategy: str,
+    result: RoastFormatResult,
+) -> None:
+    status = "passed" if result.passed else "failed"
+    tally[strategy][status] += 1
+
+
+def _print_format_report(tally: dict[str, dict[str, int]]) -> None:
+    print()
+    print(f"{'strategy':<12}{'passed':<10}{'failed':<10}{'pass_rate':<10}")
+    for strategy in FORMAT_STRATEGIES:
+        passed = tally[strategy]["passed"]
+        failed = tally[strategy]["failed"]
+        total = passed + failed
+        pass_rate = (passed / total * 100) if total else 0.0
+        print(f"{strategy:<12}{passed:<10}{failed:<10}{pass_rate:<10.1f}")
+
+
 def run_arena(
     num_rounds: int | None = None,
     seed: int | None = None,
     quiet: bool = False,
+    format_report: bool = False,
 ) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
+    format_tally = _empty_format_tally()
     winners: list[str] = []
     cache.reset_cache_stats()
     started_at = time.perf_counter()
     for position in _pick_positions(rounds, seed):
         roast_a = generate_roast_bobby_cached(position)
         roast_b = generate_roast_garry_cached(position)
+
+        if format_report:
+            weaknesses = _extract_weaknesses(position)
+            _update_format_tally(
+                format_tally,
+                roast_a.strategy,
+                evaluate_roast_format(roast_a),
+            )
+            _update_format_tally(
+                format_tally,
+                roast_b.strategy,
+                evaluate_roast_format(roast_b, weaknesses),
+            )
+
         result = judge_pair(position, roast_a, roast_b)
         tally[result.winner] += 1
         winners.append(result.winner)
         if not quiet:
             _print_round(position, result)
+
     elapsed = time.perf_counter() - started_at
     streak_strategy, streak_length = _longest_streak(winners)
     _print_streak(streak_strategy, streak_length)
     hits, misses = cache.get_cache_stats()
     print(f"cache: {hits} hits, {misses} misses")
     print(f"arena finished in {_format_duration(elapsed)}")
+    if format_report:
+        _print_format_report(format_tally)
     return tally
