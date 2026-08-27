@@ -7,6 +7,7 @@ from format_eval import evaluate_roast_format, RoastFormatResult
 from judge import judge_pair, JudgeResult
 from positions import POSITIONS, Position
 from prompts import _extract_weaknesses
+from traces import create_run_id, write_trace
 
 TALLY_KEYS = ("bobby", "garry", "magnus")
 FORMAT_STRATEGIES = ("bobby", "garry")
@@ -100,8 +101,10 @@ def run_arena(
     format_tally = _empty_format_tally()
     winners: list[str] = []
     cache.reset_cache_stats()
+    run_id = create_run_id()
     started_at = time.perf_counter()
     for position in _pick_positions(rounds, seed):
+        round_started_at = time.perf_counter()
         roast_a = generate_roast_bobby_cached(position)
         roast_b = generate_roast_garry_cached(position)
 
@@ -119,6 +122,15 @@ def run_arena(
             )
 
         result = judge_pair(position, roast_a, roast_b)
+        round_latency_ms = (time.perf_counter() - round_started_at) * 1000
+        write_trace(
+            run_id,
+            position,
+            roast_a,
+            roast_b,
+            result,
+            round_latency_ms,
+        )
         tally[result.winner] += 1
         winners.append(result.winner)
         if not quiet:
@@ -132,4 +144,5 @@ def run_arena(
     print(f"arena finished in {_format_duration(elapsed)}")
     if format_report:
         _print_format_report(format_tally)
+    print(f"trace file: traces/{run_id}.jsonl")
     return tally

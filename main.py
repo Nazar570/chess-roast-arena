@@ -12,7 +12,7 @@ def _positive_int(value: str) -> int:
 
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Pit two chess roast prompting strategies against each other."
+        description="Pit two chess roast prompting strategies against each other and store local JSONL traces."
     )
     parser.add_argument(
         "--rounds",
