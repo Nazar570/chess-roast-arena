@@ -7,6 +7,7 @@ from format_eval import evaluate_roast_format, RoastFormatResult
 from judge import judge_pair, JudgeResult
 from positions import POSITIONS, Position
 from prompts import _extract_weaknesses
+from safety import SafetyResult, scan_text
 from traces import create_run_id, write_trace
 
 TALLY_KEYS = ("bobby", "garry", "magnus")
@@ -90,6 +91,29 @@ def _print_format_report(tally: dict[str, dict[str, int]]) -> None:
         print(f"{strategy:<12}{passed:<10}{failed:<10}{pass_rate:<10.1f}")
 
 
+def _scan_round_safety(
+    roast_a_text: str,
+    roast_b_text: str,
+    result: JudgeResult,
+) -> dict[str, SafetyResult]:
+    return {
+        "bobby_roast": scan_text(roast_a_text),
+        "garry_roast": scan_text(roast_b_text),
+        "reasoning_a_first": scan_text(result.reasoning_a_first),
+        "reasoning_b_first": scan_text(result.reasoning_b_first),
+    }
+
+
+def _print_safety_warning(safety: dict[str, SafetyResult]) -> None:
+    flagged = [
+        name
+        for name, result in safety.items()
+        if result.flagged
+    ]
+    if flagged:
+        print(f"safety warning: flagged {', '.join(flagged)}")
+
+
 def run_arena(
     num_rounds: int | None = None,
     seed: int | None = None,
@@ -122,6 +146,12 @@ def run_arena(
             )
 
         result = judge_pair(position, roast_a, roast_b)
+        safety = _scan_round_safety(
+            roast_a.text,
+            roast_b.text,
+            result,
+        )
+        _print_safety_warning(safety)
         round_latency_ms = (time.perf_counter() - round_started_at) * 1000
         write_trace(
             run_id,
@@ -129,6 +159,7 @@ def run_arena(
             roast_a,
             roast_b,
             result,
+            safety,
             round_latency_ms,
         )
         tally[result.winner] += 1

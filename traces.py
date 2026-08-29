@@ -7,6 +7,7 @@ from config import settings
 from judge import JudgeResult
 from positions import Position
 from prompts import Roast
+from safety import SafetyResult
 
 DEFAULT_TRACE_DIR = "traces"
 
@@ -21,6 +22,7 @@ class ArenaTrace(BaseModel):
     bobby_roast: Roast
     garry_roast: Roast
     judge_result: JudgeResult
+    safety: dict[str, SafetyResult]
     latency_ms: float
 
 
@@ -34,6 +36,7 @@ def write_trace(
     bobby_roast: Roast,
     garry_roast: Roast,
     judge_result: JudgeResult,
+    safety: dict[str, SafetyResult],
     latency_ms: float,
 ) -> None:
     trace_dir = Path(DEFAULT_TRACE_DIR)
@@ -48,6 +51,7 @@ def write_trace(
         bobby_roast=bobby_roast,
         garry_roast=garry_roast,
         judge_result=judge_result,
+        safety=safety,
         latency_ms=latency_ms,
     )
     path = trace_dir / f"{run_id}.jsonl"
