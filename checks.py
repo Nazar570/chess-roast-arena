@@ -7,6 +7,7 @@ import judge
 import prompts
 import arena
 import main as main_module
+import reliability
 import safety
 from config import settings
 from positions import POSITIONS
@@ -235,6 +236,16 @@ def check_safety_scanner_allows_normal_roast() -> bool:
     return not result.flagged and result.matched_patterns == []
 
 
+def check_reliability_majority_winner() -> bool:
+    counts = {"bobby": 1, "garry": 3, "magnus": 2}
+    return reliability._majority_winner(counts) == "garry"
+
+
+def check_reliability_tie_prefers_magnus() -> bool:
+    counts = {"bobby": 2, "garry": 2, "magnus": 0}
+    return reliability._majority_winner(counts) == "bobby"
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -258,6 +269,8 @@ def main() -> None:
         ("corrupted cache entries are removed and treated as misses", check_corrupted_cache_is_removed),
         ("safety scanner flags known injection language", check_safety_scanner_flags_injection),
         ("safety scanner allows a normal chess roast", check_safety_scanner_allows_normal_roast),
+        ("reliability audit finds the majority winner", check_reliability_majority_winner),
+        ("reliability audit resolves count ties deterministically", check_reliability_tie_prefers_magnus),
     ]
 
     passed = 0

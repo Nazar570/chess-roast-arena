@@ -7,6 +7,7 @@ from format_eval import evaluate_roast_format, RoastFormatResult
 from judge import judge_pair, JudgeResult
 from positions import POSITIONS, Position
 from prompts import _extract_weaknesses
+from reliability import ReliabilityResult, audit_judge_reliability
 from safety import SafetyResult, scan_text
 from traces import create_run_id, write_trace
 
@@ -14,6 +15,7 @@ TALLY_KEYS = ("bobby", "garry", "magnus")
 FORMAT_STRATEGIES = ("bobby", "garry")
 REASONING_EXCERPT_LENGTH = 120
 MIN_STREAK_TO_ANNOUNCE = 2
+DEFAULT_RELIABILITY_SAMPLES = 3
 
 
 def _pick_positions(num_rounds: int, seed: int | None = None) -> list[Position]:
@@ -91,6 +93,15 @@ def _print_format_report(tally: dict[str, dict[str, int]]) -> None:
         print(f"{strategy:<12}{passed:<10}{failed:<10}{pass_rate:<10.1f}")
 
 
+def _print_reliability_result(result: ReliabilityResult) -> None:
+    print(
+        "judge reliability: "
+        f"{result.agreement_rate:.0%} agreement "
+        f"over {result.samples} samples "
+        f"({result.majority_winner}: {result.winner_counts[result.majority_winner]})"
+    )
+
+
 def _scan_round_safety(
     roast_a_text: str,
     roast_b_text: str,
@@ -119,6 +130,7 @@ def run_arena(
     seed: int | None = None,
     quiet: bool = False,
     format_report: bool = False,
+    reliability_audit: bool = False,
 ) -> dict[str, int]:
     rounds = num_rounds if num_rounds is not None else settings.NUM_ROUNDS
     tally = {key: 0 for key in TALLY_KEYS}
@@ -146,6 +158,15 @@ def run_arena(
             )
 
         result = judge_pair(position, roast_a, roast_b)
+        if reliability_audit:
+            reliability = audit_judge_reliability(
+                position,
+                roast_a,
+                roast_b,
+                DEFAULT_RELIABILITY_SAMPLES,
+            )
+            _print_reliability_result(reliability)
+
         safety = _scan_round_safety(
             roast_a.text,
             roast_b.text,

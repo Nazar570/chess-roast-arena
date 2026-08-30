@@ -36,6 +36,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="report automated format-adherence results for both strategies",
     )
+    parser.add_argument(
+        "--reliability-audit",
+        action="store_true",
+        help="rerun the judge per round and report verdict self-consistency",
+    )
     return parser
 
 
@@ -67,6 +72,7 @@ def main() -> None:
         seed=args.seed,
         quiet=args.quiet,
         format_report=args.format_report,
+        reliability_audit=args.reliability_audit,
     )
     _print_scoreboard(tally)
     print(_margin_line(tally))
