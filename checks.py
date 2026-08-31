@@ -7,6 +7,7 @@ import judge
 import prompts
 import arena
 import main as main_module
+import regression
 import reliability
 import safety
 from config import settings
@@ -246,6 +247,46 @@ def check_reliability_tie_prefers_magnus() -> bool:
     return reliability._majority_winner(counts) == "bobby"
 
 
+def check_regression_baseline_passes() -> bool:
+    strategies = {
+        "bobby": regression.StrategyRegressionResult(
+            total=6,
+            format_passed=5,
+            format_pass_rate=5 / 6,
+        ),
+        "garry": regression.StrategyRegressionResult(
+            total=6,
+            format_passed=6,
+            format_pass_rate=1.0,
+        ),
+    }
+    baseline = {
+        "minimum_format_pass_rate": 0.75,
+        "maximum_safety_flags": 0,
+    }
+    return regression._passes_baseline(strategies, 0, baseline)
+
+
+def check_regression_baseline_rejects_safety_flag() -> bool:
+    strategies = {
+        "bobby": regression.StrategyRegressionResult(
+            total=6,
+            format_passed=6,
+            format_pass_rate=1.0,
+        ),
+        "garry": regression.StrategyRegressionResult(
+            total=6,
+            format_passed=6,
+            format_pass_rate=1.0,
+        ),
+    }
+    baseline = {
+        "minimum_format_pass_rate": 0.75,
+        "maximum_safety_flags": 0,
+    }
+    return not regression._passes_baseline(strategies, 1, baseline)
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -271,6 +312,8 @@ def main() -> None:
         ("safety scanner allows a normal chess roast", check_safety_scanner_allows_normal_roast),
         ("reliability audit finds the majority winner", check_reliability_majority_winner),
         ("reliability audit resolves count ties deterministically", check_reliability_tie_prefers_magnus),
+        ("regression baseline accepts passing strategy scores", check_regression_baseline_passes),
+        ("regression baseline rejects safety flags", check_regression_baseline_rejects_safety_flag),
     ]
 
     passed = 0

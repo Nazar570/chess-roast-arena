@@ -1,4 +1,5 @@
 import argparse
+import sys
 from arena import run_arena
 from config import settings
 
@@ -41,6 +42,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="rerun the judge per round and report verdict self-consistency",
     )
+    parser.add_argument(
+        "--regression-check",
+        action="store_true",
+        help="run the golden-set format and safety regression gate",
+    )
     return parser
 
 
@@ -66,6 +72,15 @@ def _margin_line(tally: dict[str, int]) -> str:
 
 def main() -> None:
     args = _build_arg_parser().parse_args()
+    if args.regression_check:
+        from regression import print_regression_result, run_regression_check
+
+        result = run_regression_check()
+        print_regression_result(result)
+        if not result.passed:
+            sys.exit(1)
+        return
+
     rounds = args.rounds if args.rounds is not None else settings.NUM_ROUNDS
     tally = run_arena(
         rounds,
