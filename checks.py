@@ -10,6 +10,7 @@ import main as main_module
 import regression
 import reliability
 import safety
+import telemetry
 from config import settings
 from positions import POSITIONS
 from prompts import Roast
@@ -287,6 +288,34 @@ def check_regression_baseline_rejects_safety_flag() -> bool:
     return not regression._passes_baseline(strategies, 1, baseline)
 
 
+def check_token_estimate() -> bool:
+    return (
+        telemetry.estimate_tokens("") == 1
+        and telemetry.estimate_tokens("abcd") == 1
+        and telemetry.estimate_tokens("abcdefgh") == 2
+    )
+
+
+def check_telemetry_event_fields() -> bool:
+    event = telemetry.build_call_event(
+        provider_name="gemini",
+        request_model="test-model",
+        prompt="hello world",
+        response="hello back",
+        duration_seconds=1.25,
+        status="ok",
+    )
+    return (
+        event.operation_name == "chat"
+        and event.provider_name == "gemini"
+        and event.request_model == "test-model"
+        and event.response_model == "test-model"
+        and event.status == "ok"
+        and event.input_tokens_estimate > 0
+        and event.output_tokens_estimate > 0
+    )
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -314,6 +343,8 @@ def main() -> None:
         ("reliability audit resolves count ties deterministically", check_reliability_tie_prefers_magnus),
         ("regression baseline accepts passing strategy scores", check_regression_baseline_passes),
         ("regression baseline rejects safety flags", check_regression_baseline_rejects_safety_flag),
+        ("token estimate returns a positive approximation", check_token_estimate),
+        ("telemetry event contains expected call metadata", check_telemetry_event_fields),
     ]
 
     passed = 0
