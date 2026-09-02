@@ -2,6 +2,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from pydantic import BaseModel
+from redaction import redact_text
 
 DEFAULT_TELEMETRY_DIR = "telemetry"
 DEFAULT_TELEMETRY_FILE = "genai_calls.jsonl"
@@ -18,6 +19,7 @@ class GenAiCallEvent(BaseModel):
     output_tokens_estimate: int
     status: str
     error_type: str | None = None
+    redaction_categories: list[str]
 
 
 def estimate_tokens(text: str) -> int:
@@ -39,6 +41,7 @@ def write_call_event(event: GenAiCallEvent) -> None:
         "gen_ai.usage.output_tokens": event.output_tokens_estimate,
         "gen_ai.response.status": event.status,
         "error.type": event.error_type,
+        "redaction.categories": event.redaction_categories,
     }
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(payload) + "\n")
@@ -53,6 +56,11 @@ def build_call_event(
     status: str,
     error_type: str | None = None,
 ) -> GenAiCallEvent:
+    redacted_prompt = redact_text(prompt)
+    redacted_response = redact_text(response)
+    categories = sorted(
+        set(redacted_prompt.categories + redacted_response.categories)
+    )
     return GenAiCallEvent(
         created_at=datetime.now(UTC).isoformat(),
         operation_name="chat",
@@ -60,8 +68,9 @@ def build_call_event(
         request_model=request_model,
         response_model=request_model,
         duration_seconds=duration_seconds,
-        input_tokens_estimate=estimate_tokens(prompt),
-        output_tokens_estimate=estimate_tokens(response),
+        input_tokens_estimate=estimate_tokens(redacted_prompt.text),
+        output_tokens_estimate=estimate_tokens(redacted_response.text),
         status=status,
         error_type=error_type,
+        redaction_categories=categories,
     )

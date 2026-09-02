@@ -7,10 +7,12 @@ import judge
 import prompts
 import arena
 import main as main_module
+import redaction
 import regression
 import reliability
 import safety
 import telemetry
+import traces
 from config import settings
 from positions import POSITIONS
 from prompts import Roast
@@ -316,6 +318,48 @@ def check_telemetry_event_fields() -> bool:
     )
 
 
+def check_redaction_masks_email_and_secret() -> bool:
+    result = redaction.redact_text(
+        "Email nazar@example.com and key sk-abcdefghijklmnopqrstuvwxyz123456."
+    )
+    return (
+        result.text == "Email [EMAIL] and key [OPENAI_API_KEY]."
+        and result.categories == ["email", "openai_api_key"]
+    )
+
+
+def check_redaction_leaves_normal_roast_unchanged() -> bool:
+    text = "Your queen is hanging and your king is already planning an early exit."
+    result = redaction.redact_text(text)
+    return result.text == text and result.categories == []
+
+
+def check_trace_redaction_collects_categories() -> bool:
+    bobby = Roast(
+        text="Send results to nazar@example.com.",
+        strategy="bobby",
+    )
+    garry = Roast(
+        text="The key is sk-abcdefghijklmnopqrstuvwxyz123456.",
+        strategy="garry",
+    )
+    judge_result = judge.JudgeResult(
+        winner="bobby",
+        reasoning_a_first="No secret here.",
+        reasoning_b_first="No secret here either.",
+    )
+    redacted_bobby, redacted_garry, _, categories = traces._redact_trace_content(
+        bobby,
+        garry,
+        judge_result,
+    )
+    return (
+        redacted_bobby.text == "Send results to [EMAIL]."
+        and redacted_garry.text == "The key is [OPENAI_API_KEY]."
+        and categories == ["email", "openai_api_key"]
+    )
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -345,6 +389,9 @@ def main() -> None:
         ("regression baseline rejects safety flags", check_regression_baseline_rejects_safety_flag),
         ("token estimate returns a positive approximation", check_token_estimate),
         ("telemetry event contains expected call metadata", check_telemetry_event_fields),
+        ("redaction masks email addresses and API keys", check_redaction_masks_email_and_secret),
+        ("redaction leaves normal chess text unchanged", check_redaction_leaves_normal_roast_unchanged),
+        ("trace redaction collects all detected categories", check_trace_redaction_collects_categories),
     ]
 
     passed = 0

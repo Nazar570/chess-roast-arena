@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -7,6 +6,7 @@ from config import settings
 from judge import JudgeResult
 from positions import Position
 from prompts import Roast
+from redaction import redact_text
 from safety import SafetyResult
 
 DEFAULT_TRACE_DIR = "traces"
@@ -23,11 +23,43 @@ class ArenaTrace(BaseModel):
     garry_roast: Roast
     judge_result: JudgeResult
     safety: dict[str, SafetyResult]
+    redaction_categories: list[str]
     latency_ms: float
 
 
 def create_run_id() -> str:
     return uuid4().hex[:12]
+
+
+def _redact_roast(roast: Roast) -> tuple[Roast, list[str]]:
+    result = redact_text(roast.text)
+    return Roast(text=result.text, strategy=roast.strategy), result.categories
+
+
+def _redact_judge_result(result: JudgeResult) -> tuple[JudgeResult, list[str]]:
+    reasoning_a_first = redact_text(result.reasoning_a_first)
+    reasoning_b_first = redact_text(result.reasoning_b_first)
+    categories = reasoning_a_first.categories + reasoning_b_first.categories
+    return (
+        JudgeResult(
+            winner=result.winner,
+            reasoning_a_first=reasoning_a_first.text,
+            reasoning_b_first=reasoning_b_first.text,
+        ),
+        categories,
+    )
+
+
+def _redact_trace_content(
+    bobby_roast: Roast,
+    garry_roast: Roast,
+    judge_result: JudgeResult,
+) -> tuple[Roast, Roast, JudgeResult, list[str]]:
+    redacted_bobby, bobby_categories = _redact_roast(bobby_roast)
+    redacted_garry, garry_categories = _redact_roast(garry_roast)
+    redacted_judge, judge_categories = _redact_judge_result(judge_result)
+    categories = sorted(set(bobby_categories + garry_categories + judge_categories))
+    return redacted_bobby, redacted_garry, redacted_judge, categories
 
 
 def write_trace(
@@ -41,6 +73,11 @@ def write_trace(
 ) -> None:
     trace_dir = Path(DEFAULT_TRACE_DIR)
     trace_dir.mkdir(exist_ok=True)
+    redacted_bobby, redacted_garry, redacted_judge, categories = _redact_trace_content(
+        bobby_roast,
+        garry_roast,
+        judge_result,
+    )
     trace = ArenaTrace(
         run_id=run_id,
         created_at=datetime.now(UTC).isoformat(),
@@ -48,10 +85,11 @@ def write_trace(
         answer_model=settings.answer_model,
         judge_model=settings.judge_model,
         position=position,
-        bobby_roast=bobby_roast,
-        garry_roast=garry_roast,
-        judge_result=judge_result,
+        bobby_roast=redacted_bobby,
+        garry_roast=redacted_garry,
+        judge_result=redacted_judge,
         safety=safety,
+        redaction_categories=categories,
         latency_ms=latency_ms,
     )
     path = trace_dir / f"{run_id}.jsonl"
