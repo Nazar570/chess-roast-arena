@@ -11,6 +11,7 @@ import redaction
 import regression
 import reliability
 import safety
+import semantic_cache
 import telemetry
 import traces
 from config import settings
@@ -360,6 +361,28 @@ def check_trace_redaction_collects_categories() -> bool:
     )
 
 
+def check_semantic_cache_exact_match() -> bool:
+    cache_instance = semantic_cache.SemanticCache()
+    original_embed = cache_instance._embed
+    cache_instance._embed = lambda text: [1.0, 0.0]
+    cache_instance.set("queen is hanging", "cached roast", "bobby", "model")
+    result = cache_instance.get("queen is hanging", "bobby", "model")
+    cache_instance._embed = original_embed
+    hits, misses = cache_instance.stats()
+    return result == "cached roast" and hits == 1 and misses == 0
+
+
+def check_semantic_cache_blocks_other_strategy() -> bool:
+    cache_instance = semantic_cache.SemanticCache()
+    original_embed = cache_instance._embed
+    cache_instance._embed = lambda text: [1.0, 0.0]
+    cache_instance.set("queen is hanging", "cached roast", "bobby", "model")
+    result = cache_instance.get("queen is hanging", "garry", "model")
+    cache_instance._embed = original_embed
+    hits, misses = cache_instance.stats()
+    return result is None and hits == 0 and misses == 1
+
+
 def main() -> None:
     settings.CACHE_DIR = tempfile.mkdtemp()
     client._call_model = _counting_fake_call_model
@@ -392,6 +415,8 @@ def main() -> None:
         ("redaction masks email addresses and API keys", check_redaction_masks_email_and_secret),
         ("redaction leaves normal chess text unchanged", check_redaction_leaves_normal_roast_unchanged),
         ("trace redaction collects all detected categories", check_trace_redaction_collects_categories),
+        ("semantic cache returns an exact matching entry", check_semantic_cache_exact_match),
+        ("semantic cache isolates entries by strategy", check_semantic_cache_blocks_other_strategy),
     ]
 
     passed = 0
