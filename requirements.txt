@@ -1,1 +1,5 @@
-sentence-transformers
+pydantic==2.13.4
+pydantic-settings==2.15.0
+google-genai==2.18.0
+requests==2.34.2
+sentence-transformers==6.0.1
