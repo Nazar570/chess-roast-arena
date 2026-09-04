@@ -3,9 +3,10 @@ from pathlib import Path
 from uuid import uuid4
 from pydantic import BaseModel
 from config import settings
-from judge import JudgeResult
+from judge import JUDGE_PROMPT, JudgeResult
 from positions import Position
-from prompts import Roast
+from prompt_registry import PromptMetadata
+from prompts import CHAIN_ROAST_PROMPT, EXTRACT_PROMPT, ZERO_SHOT_PROMPT, Roast
 from redaction import redact_text
 from safety import SafetyResult
 
@@ -18,6 +19,7 @@ class ArenaTrace(BaseModel):
     provider: str
     answer_model: str
     judge_model: str
+    prompt_metadata: list[PromptMetadata]
     position: Position
     bobby_roast: Roast
     garry_roast: Roast
@@ -62,6 +64,15 @@ def _redact_trace_content(
     return redacted_bobby, redacted_garry, redacted_judge, categories
 
 
+def _prompt_metadata() -> list[PromptMetadata]:
+    return [
+        ZERO_SHOT_PROMPT,
+        EXTRACT_PROMPT,
+        CHAIN_ROAST_PROMPT,
+        JUDGE_PROMPT,
+    ]
+
+
 def write_trace(
     run_id: str,
     position: Position,
@@ -84,6 +95,7 @@ def write_trace(
         provider=settings.PROVIDER,
         answer_model=settings.answer_model,
         judge_model=settings.judge_model,
+        prompt_metadata=_prompt_metadata(),
         position=position,
         bobby_roast=redacted_bobby,
         garry_roast=redacted_garry,
